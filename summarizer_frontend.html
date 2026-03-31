@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NLP Summarizer — AI Research Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#05080f;--surface:#0c1220;--surface2:#111827;
+  --border:rgba(99,179,237,0.12);--border-bright:rgba(99,179,237,0.35);
+  --accent:#38bdf8;--accent2:#a78bfa;--accent3:#34d399;--accent-warn:#fb923c;
+  --text:#e2e8f0;--text-muted:#64748b;--text-soft:#94a3b8;
+  --glow:rgba(56,189,248,0.18);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(56,189,248,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,0.03) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:0.2;pointer-events:none;z-index:0;animation:drift 18s ease-in-out infinite alternate;}
+.blob-1{width:520px;height:520px;background:#1d4ed8;top:-120px;left:-120px;}
+.blob-2{width:420px;height:420px;background:#7c3aed;top:30%;right:-80px;animation-delay:-6s;}
+.blob-3{width:360px;height:360px;background:#0e7490;bottom:5%;left:20%;animation-delay:-12s;}
+@keyframes drift{from{transform:translate(0,0) scale(1);}to{transform:translate(30px,20px) scale(1.08);}}
+.wrapper{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:0 2rem 5rem;}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:2rem 0 1.5rem;border-bottom:1px solid var(--border);animation:fadeDown 0.6s ease both;flex-wrap:wrap;gap:1rem;}
+.logo-block{display:flex;align-items:center;gap:14px;}
+.logo-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:12px;display:grid;place-items:center;font-size:1.25rem;box-shadow:0 0 24px var(--glow);flex-shrink:0;}
+.logo-text{font-size:1.1rem;font-weight:700;letter-spacing:0.04em;}
+.logo-text span{color:var(--accent);}
+.sub-text{font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text-muted);letter-spacing:0.1em;}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.header-badge{font-family:'Space Mono',monospace;font-size:0.65rem;padding:4px 12px;border:1px solid var(--border-bright);border-radius:999px;color:var(--accent);background:rgba(56,189,248,0.05);}
+.hiw-btn{font-family:'Space Mono',monospace;font-size:0.65rem;padding:6px 16px;border:1px solid rgba(167,139,250,0.4);border-radius:999px;color:var(--accent2);background:rgba(167,139,250,0.07);cursor:pointer;transition:all 0.2s;letter-spacing:0.04em;white-space:nowrap;}
+.hiw-btn:hover{background:rgba(167,139,250,0.16);border-color:var(--accent2);}
+.status-row{display:flex;align-items:center;gap:10px;}
+.status-dot{display:flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);}
+.dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--accent3);animation:pulse 2s infinite;flex-shrink:0;}
+.dot-pulse.error{background:#ef4444;animation:none;}
+.dot-pulse.loading{background:var(--accent-warn);}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,0.5);}50%{box-shadow:0 0 0 6px rgba(52,211,153,0);}}
+.server-status-pill{font-family:'Space Mono',monospace;font-size:0.65rem;padding:4px 12px;border-radius:999px;border:1px solid;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.pill-online{color:var(--accent3);border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.07);}
+.pill-offline{color:#ef4444;border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.07);}
+.pill-unknown{color:var(--text-muted);border-color:var(--border);background:transparent;}
+
+/* ═══════════════════════════════════════════
+   HOW IT WORKS DRAWER
+═══════════════════════════════════════════ */
+.hiw-overlay{position:fixed;inset:0;z-index:400;background:rgba(5,8,15,0.75);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity 0.3s ease;}
+.hiw-overlay.open{opacity:1;pointer-events:all;}
+.hiw-drawer{position:fixed;top:0;right:0;height:100vh;width:min(700px,100vw);background:#0c1220;border-left:1px solid var(--border-bright);z-index:401;transform:translateX(110%);transition:transform 0.38s cubic-bezier(0.4,0,0.2,1);display:flex;flex-direction:column;overflow:hidden;}
+.hiw-drawer.open{transform:translateX(0);}
+.hiw-head{display:flex;align-items:center;justify-content:space-between;padding:1.6rem 2rem;border-bottom:1px solid var(--border);flex-shrink:0;background:#0c1220;}
+.hiw-title-text{font-family:'DM Serif Display',serif;font-size:1.4rem;}
+.hiw-close{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:1rem;cursor:pointer;display:grid;place-items:center;transition:all 0.2s;}
+.hiw-close:hover{border-color:var(--accent);color:var(--accent);}
+/* inner tab bar */
+.hiw-tabs{display:flex;gap:3px;background:var(--surface2);border-radius:10px;padding:4px;margin:1.4rem 2rem 0;flex-shrink:0;}
+.hiw-tab{flex:1;padding:7px 6px;border-radius:7px;border:none;background:transparent;font-family:'Space Mono',monospace;font-size:0.6rem;letter-spacing:0.05em;color:var(--text-muted);cursor:pointer;transition:all 0.2s;text-align:center;}
+.hiw-tab.active{background:var(--surface);color:var(--accent);box-shadow:0 0 0 1px rgba(56,189,248,0.18);}
+.hiw-body{flex:1;overflow-y:auto;padding:1.6rem 2rem 2rem;}
+.hiw-body::-webkit-scrollbar{width:4px;}
+.hiw-body::-webkit-scrollbar-track{background:transparent;}
+.hiw-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.hiw-panel{display:none;}
+.hiw-panel.active{display:block;}
+
+/* info/warn boxes */
+.ibox{background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.14);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1.4rem;font-size:0.82rem;color:var(--text-soft);line-height:1.7;}
+.ibox strong{color:var(--accent);}
+.wbox{background:rgba(167,139,250,0.05);border:1px solid rgba(167,139,250,0.18);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1.4rem;font-size:0.82rem;color:var(--text-soft);line-height:1.7;}
+.wbox strong{color:var(--accent2);}
+/* section heading inside drawer */
+.sh{font-family:'Space Mono',monospace;font-size:0.62rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-muted);margin:1.6rem 0 0.9rem;display:flex;align-items:center;gap:8px;}
+.sh::after{content:'';flex:1;height:1px;background:var(--border);}
+/* step list */
+.step-list{display:flex;flex-direction:column;gap:1.1rem;}
+.step-item{display:flex;gap:1rem;align-items:flex-start;}
+.snum{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-family:'Space Mono',monospace;font-size:0.72rem;font-weight:700;flex-shrink:0;margin-top:1px;}
+.snum.b{background:rgba(56,189,248,0.1);color:var(--accent);border:1px solid rgba(56,189,248,0.2);}
+.snum.p{background:rgba(167,139,250,0.1);color:var(--accent2);border:1px solid rgba(167,139,250,0.2);}
+.snum.g{background:rgba(52,211,153,0.1);color:var(--accent3);border:1px solid rgba(52,211,153,0.2);}
+.st{font-size:0.9rem;font-weight:700;margin-bottom:0.25rem;color:var(--text);}
+.sd{font-size:0.8rem;color:var(--text-soft);line-height:1.7;}
+.scode{font-family:'Space Mono',monospace;font-size:0.7rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:0.65rem 1rem;margin-top:0.5rem;color:var(--accent3);line-height:1.65;white-space:pre-wrap;}
+/* pipeline */
+.pipe{display:flex;flex-direction:column;}
+.pipe-row{display:flex;gap:1rem;align-items:stretch;}
+.pipe-left{display:flex;flex-direction:column;align-items:center;width:38px;flex-shrink:0;}
+.pipe-icon{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;font-size:1rem;}
+.pipe-line{width:2px;flex:1;min-height:12px;background:linear-gradient(180deg,var(--border-bright),var(--border));margin:3px auto;}
+.pipe-body{padding:0 0 1.4rem;flex:1;}
+.plabel{font-family:'Space Mono',monospace;font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.25rem;}
+.pdesc{font-size:0.8rem;color:var(--text-soft);line-height:1.65;}
+.ptag{display:inline-block;font-family:'Space Mono',monospace;font-size:0.57rem;padding:2px 8px;border-radius:999px;margin:4px 3px 0 0;}
+.tb{background:rgba(56,189,248,0.1);color:var(--accent);border:1px solid rgba(56,189,248,0.2);}
+.tp{background:rgba(167,139,250,0.1);color:var(--accent2);border:1px solid rgba(167,139,250,0.2);}
+.tg{background:rgba(52,211,153,0.1);color:var(--accent3);border:1px solid rgba(52,211,153,0.2);}
+/* rouge table */
+.rtable{width:100%;border-collapse:collapse;font-size:0.78rem;margin-top:0.8rem;}
+.rtable th{font-family:'Space Mono',monospace;font-size:0.6rem;letter-spacing:0.08em;color:var(--text-muted);padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;}
+.rtable td{padding:9px 10px;border-bottom:1px solid rgba(99,179,237,0.05);color:var(--text-soft);line-height:1.5;vertical-align:top;}
+.rtable td:first-child{font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--accent);white-space:nowrap;}
+
+/* HERO */
+.hero{text-align:center;padding:4rem 0 3rem;animation:fadeDown 0.7s 0.1s ease both;}
+.hero-label{display:inline-block;font-family:'Space Mono',monospace;font-size:0.7rem;letter-spacing:0.18em;color:var(--accent2);text-transform:uppercase;margin-bottom:1.2rem;padding:6px 16px;border:1px solid rgba(167,139,250,0.3);border-radius:999px;background:rgba(167,139,250,0.06);}
+.hero h1{font-family:'DM Serif Display',serif;font-size:clamp(2.4rem,5vw,4rem);line-height:1.1;margin-bottom:1rem;}
+.hero h1 em{font-style:italic;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero p{font-size:1rem;color:var(--text-soft);max-width:540px;margin:0 auto;line-height:1.7;}
+.stats-row{display:flex;gap:1rem;justify-content:center;margin:2.5rem 0;flex-wrap:wrap;animation:fadeUp 0.7s 0.2s ease both;}
+.stat-chip{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--surface);border:1px solid var(--border);border-radius:999px;font-size:0.82rem;color:var(--text-soft);font-family:'Space Mono',monospace;}
+.chip-dot{width:7px;height:7px;border-radius:50%;}
+.dot-blue{background:var(--accent);box-shadow:0 0 6px var(--accent);}
+.dot-purple{background:var(--accent2);box-shadow:0 0 6px var(--accent2);}
+.dot-green{background:var(--accent3);box-shadow:0 0 6px var(--accent3);}
+
+/* API BANNER */
+.api-config-banner{background:linear-gradient(135deg,rgba(56,189,248,0.05),rgba(167,139,250,0.05));border:1px solid var(--border-bright);border-radius:16px;padding:1.2rem 1.5rem;margin-bottom:2rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;animation:fadeUp 0.6s 0.25s ease both;}
+.api-icon{font-size:1.3rem;flex-shrink:0;}
+.api-text{flex:1;min-width:160px;}
+.api-text strong{font-size:0.88rem;color:var(--accent);display:block;margin-bottom:3px;}
+.api-text span{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);}
+.api-url-input{font-family:'Space Mono',monospace;font-size:0.72rem;background:var(--surface2);border:1px solid var(--border);color:var(--accent);border-radius:8px;padding:8px 14px;outline:none;width:240px;transition:border-color 0.2s;}
+.api-url-input:focus{border-color:var(--accent);}
+.api-btn-row{display:flex;gap:8px;}
+.api-save-btn{padding:8px 16px;background:rgba(56,189,248,0.1);border:1px solid var(--border-bright);border-radius:8px;color:var(--accent);font-family:'Space Mono',monospace;font-size:0.68rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.api-save-btn:hover{background:rgba(56,189,248,0.2);}
+.ping-btn{padding:8px 16px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.25);border-radius:8px;color:var(--accent3);font-family:'Space Mono',monospace;font-size:0.68rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.ping-btn:hover{background:rgba(52,211,153,0.16);}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2rem;position:relative;overflow:hidden;transition:border-color 0.3s;}
+.card:hover{border-color:var(--border-bright);}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.5;}
+.card-label{font-family:'Space Mono',monospace;font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);margin-bottom:1rem;display:flex;align-items:center;gap:8px;}
+.card-label::before{content:'';display:inline-block;width:18px;height:1px;background:var(--accent);}
+
+/* INPUT */
+.input-section{margin-top:3rem;animation:fadeUp 0.7s 0.3s ease both;}
+.input-wrap textarea{width:100%;min-height:200px;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:1.4rem;font-family:'Syne',sans-serif;font-size:0.92rem;color:var(--text);resize:vertical;outline:none;transition:border-color 0.3s,box-shadow 0.3s;line-height:1.7;}
+.input-wrap textarea::placeholder{color:var(--text-muted);}
+.input-wrap textarea:focus{border-color:rgba(56,189,248,0.5);box-shadow:0 0 0 3px rgba(56,189,248,0.08);}
+.drop-zone{border:2px dashed var(--border);border-radius:12px;padding:1.2rem;text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:1rem;display:flex;align-items:center;justify-content:center;gap:10px;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(56,189,248,0.04);}
+.drop-zone input{display:none;}
+.drop-zone-text{font-family:'Space Mono',monospace;font-size:0.72rem;color:var(--text-muted);}
+.drop-zone-text span{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.ref-toggle{display:flex;align-items:center;gap:10px;margin:1rem 0 0.5rem;cursor:pointer;user-select:none;}
+.ref-toggle-box{width:18px;height:18px;border:1px solid var(--border);border-radius:5px;display:grid;place-items:center;transition:all 0.2s;flex-shrink:0;}
+.ref-toggle-box.checked{background:var(--accent2);border-color:var(--accent2);}
+.ref-toggle-box.checked::after{content:'✓';font-size:0.65rem;color:white;}
+.ref-toggle-label{font-family:'Space Mono',monospace;font-size:0.72rem;color:var(--text-soft);}
+.ref-input-wrap{display:none;margin-top:0.8rem;}
+.ref-input-wrap.visible{display:block;}
+.ref-input-wrap textarea{width:100%;min-height:80px;background:var(--surface2);border:1px solid rgba(167,139,250,0.25);border-radius:12px;padding:1rem;font-family:'Syne',sans-serif;font-size:0.88rem;color:var(--text);resize:vertical;outline:none;transition:border-color 0.3s;line-height:1.65;}
+.ref-input-wrap textarea::placeholder{color:var(--text-muted);}
+.ref-input-wrap textarea:focus{border-color:var(--accent2);}
+.ref-note{font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--text-muted);margin-top:4px;}
+.input-toolbar{display:flex;align-items:center;justify-content:space-between;margin-top:1rem;flex-wrap:wrap;gap:0.8rem;}
+.char-count{font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--text-muted);}
+.char-count span{color:var(--accent);}
+.options-row{display:flex;gap:0.6rem;flex-wrap:wrap;}
+.option-tag{font-size:0.75rem;font-family:'Space Mono',monospace;padding:6px 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-soft);cursor:pointer;transition:all 0.2s;}
+.option-tag:hover,.option-tag.active{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,0.06);}
+.sample-btn{font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--accent);background:transparent;border:none;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.clear-btn{font-family:'Space Mono',monospace;font-size:0.7rem;color:#ef4444;background:transparent;border:none;cursor:pointer;text-decoration:underline;text-underline-offset:3px;margin-left:8px;}
+.btn-generate{display:flex;align-items:center;gap:12px;margin:2rem auto 0;padding:16px 48px;font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;letter-spacing:0.06em;color:var(--bg);background:linear-gradient(135deg,var(--accent) 0%,#818cf8 100%);border:none;border-radius:14px;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;box-shadow:0 8px 32px rgba(56,189,248,0.28);}
+.btn-generate:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(56,189,248,0.38);}
+.btn-generate:disabled{opacity:0.45;cursor:not-allowed;transform:none;}
+
+/* LOADING */
+.loading-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(5,8,15,0.88);backdrop-filter:blur(8px);align-items:center;justify-content:center;flex-direction:column;gap:2rem;}
+.loading-overlay.active{display:flex;}
+.spinner-ring{width:72px;height:72px;border:3px solid var(--border);border-top-color:var(--accent);border-right-color:var(--accent2);border-radius:50%;animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-family:'Space Mono',monospace;font-size:0.8rem;letter-spacing:0.15em;color:var(--text-soft);text-align:center;}
+.loading-steps{display:flex;flex-direction:column;gap:0.5rem;margin-top:0.5rem;}
+.loading-step{display:flex;align-items:center;gap:10px;font-size:0.75rem;color:var(--text-muted);transition:color 0.4s;}
+.loading-step.done{color:var(--accent3);}
+.loading-step.active{color:var(--accent);}
+.step-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.error-banner{display:none;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:12px;padding:1rem 1.4rem;margin-top:1rem;font-size:0.85rem;color:#fca5a5;font-family:'Space Mono',monospace;line-height:1.6;}
+.error-banner.visible{display:block;}
+
+/* RESULTS */
+.results-section{margin-top:3rem;display:none;animation:fadeUp 0.6s ease both;}
+.results-section.visible{display:block;}
+.results-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;}
+@media(max-width:768px){.results-grid{grid-template-columns:1fr;}}
+.result-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1.8rem;transition:border-color 0.3s,transform 0.2s;}
+.result-card:hover{transform:translateY(-2px);}
+.result-card.extractive{border-top:2px solid var(--accent);}
+.result-card.abstractive{border-top:2px solid var(--accent2);}
+.result-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.2rem;}
+.result-title{font-size:1rem;font-weight:700;margin-bottom:0.25rem;}
+.result-subtitle{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);letter-spacing:0.08em;}
+.result-badge{font-family:'Space Mono',monospace;font-size:0.6rem;padding:4px 10px;border-radius:6px;letter-spacing:0.1em;text-transform:uppercase;flex-shrink:0;}
+.badge-blue{background:rgba(56,189,248,0.12);color:var(--accent);border:1px solid rgba(56,189,248,0.25);}
+.badge-purple{background:rgba(167,139,250,0.12);color:var(--accent2);border:1px solid rgba(167,139,250,0.25);}
+.result-body{font-size:0.88rem;line-height:1.8;color:var(--text-soft);min-height:100px;white-space:pre-wrap;}
+.result-footer{display:flex;align-items:center;justify-content:space-between;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);}
+.copy-btn{display:flex;align-items:center;gap:6px;padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);font-family:'Space Mono',monospace;font-size:0.65rem;cursor:pointer;transition:all 0.2s;}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent);}
+.stats-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.5rem;}
+@media(max-width:640px){.stats-cards{grid-template-columns:1fr;}}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.2rem;text-align:center;}
+.stat-card-num{font-family:'DM Serif Display',serif;font-size:1.6rem;line-height:1;margin-bottom:0.3rem;}
+.stat-card-label{font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;}
+.stat-card-sub{font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text-muted);margin-top:2px;}
+.rouge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;}
+@media(max-width:640px){.rouge-grid{grid-template-columns:1fr;}}
+.rouge-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem 1.2rem;text-align:center;transition:transform 0.2s,border-color 0.3s;position:relative;}
+.rouge-card:hover{transform:translateY(-2px);border-color:var(--border-bright);}
+.rouge-name{font-family:'Space Mono',monospace;font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.8rem;}
+.rouge-values{display:flex;justify-content:center;gap:1.5rem;}
+.rouge-val{text-align:center;}
+.rouge-num{font-family:'DM Serif Display',serif;font-size:1.8rem;line-height:1;margin-bottom:0.2rem;}
+.rouge-label{font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text-muted);letter-spacing:0.08em;}
+.info-icon{position:absolute;top:10px;right:12px;font-size:0.7rem;color:var(--text-muted);cursor:help;font-family:'Space Mono',monospace;}
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2rem;}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem;}
+.chart-title{font-size:1rem;font-weight:700;}
+.chart-legend{display:flex;gap:1.2rem;}
+.legend-item{display:flex;align-items:center;gap:6px;font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-soft);}
+.legend-dot{width:8px;height:8px;border-radius:50%;}
+.bar{width:32px;border-radius:6px 6px 0 0;position:relative;cursor:pointer;transition:opacity 0.2s;}
+.bar:hover{opacity:0.8;}
+.bar-ext{background:linear-gradient(180deg,var(--accent),rgba(56,189,248,0.4));}
+.bar-abs{background:linear-gradient(180deg,var(--accent2),rgba(167,139,250,0.4));}
+.bar-tooltip{position:absolute;top:-28px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border-bright);border-radius:6px;padding:3px 8px;font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--text);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.bar:hover .bar-tooltip{opacity:1;}
+.bar-label{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);text-align:center;}
+.bar-group{flex:1;display:flex;flex-direction:column;align-items:center;gap:0.5rem;height:100%;justify-content:flex-end;}
+.bars{display:flex;gap:8px;align-items:flex-end;height:100%;}
+@keyframes growBar{from{transform:scaleY(0);}to{transform:scaleY(1);}}
+.section-title{font-family:'DM Serif Display',serif;font-size:1.5rem;margin-bottom:1.2rem;display:flex;align-items:center;gap:12px;}
+.section-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent);}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-16px);}to{opacity:1;transform:none;}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:none;}}
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- ═══════════════════════════════════════════
+     HOW IT WORKS DRAWER
+═══════════════════════════════════════════ -->
+<div class="hiw-overlay" id="hiwOverlay" onclick="closeHIW()"></div>
+<div class="hiw-drawer" id="hiwDrawer">
+
+  <div class="hiw-head">
+    <div class="hiw-title-text">How It Works</div>
+    <button class="hiw-close" onclick="closeHIW()">✕</button>
+  </div>
+
+  <div class="hiw-tabs">
+    <button class="hiw-tab active" onclick="switchTab(this,'t-overview')">Overview</button>
+    <button class="hiw-tab" onclick="switchTab(this,'t-extractive')">Extractive</button>
+    <button class="hiw-tab" onclick="switchTab(this,'t-abstractive')">Abstractive</button>
+    <button class="hiw-tab" onclick="switchTab(this,'t-rouge')">ROUGE</button>
+    <button class="hiw-tab" onclick="switchTab(this,'t-setup')">Setup</button>
+  </div>
+
+  <div class="hiw-body">
+
+    <!-- OVERVIEW -->
+    <div class="hiw-panel active" id="t-overview">
+      <div class="ibox"><strong>What this system does:</strong> Takes any long article and produces two AI-generated summaries using completely different techniques, then scores both with ROUGE metrics so you can compare them objectively.</div>
+      <div class="sh">Full pipeline</div>
+      <div class="pipe">
+        <div class="pipe-row">
+          <div class="pipe-left"><div class="pipe-icon" style="background:rgba(56,189,248,0.1);">📝</div><div class="pipe-line"></div></div>
+          <div class="pipe-body"><div class="plabel" style="color:var(--accent)">Step 1 — Input</div><div class="pdesc">Paste an article or upload a .txt file. Optionally add a reference summary from your dataset for accurate ROUGE evaluation.</div></div>
+        </div>
+        <div class="pipe-row">
+          <div class="pipe-left"><div class="pipe-icon" style="background:rgba(56,189,248,0.1);">🧹</div><div class="pipe-line"></div></div>
+          <div class="pipe-body"><div class="plabel" style="color:var(--accent)">Step 2 — Preprocessing</div><div class="pdesc">Text is cleaned, validated, and split into sentences by <span style="font-family:'Space Mono',monospace;font-size:0.72rem;color:var(--accent3)">utils/preprocessing.py</span>.</div><div><span class="ptag tb">clean_text()</span><span class="ptag tb">split_sentences()</span></div></div>
+        </div>
+        <div class="pipe-row">
+          <div class="pipe-left"><div class="pipe-icon" style="background:rgba(56,189,248,0.1);">📊</div><div class="pipe-line"></div></div>
+          <div class="pipe-body"><div class="plabel" style="color:var(--accent)">Step 3 — Extractive Model</div><div class="pdesc">TextRank scores each sentence via TF-IDF vectors and cosine similarity. Top-N sentences are returned in their original order.</div><div><span class="ptag tb">TF-IDF</span><span class="ptag tb">Cosine Sim</span><span class="ptag tb">TextRank</span></div></div>
+        </div>
+        <div class="pipe-row">
+          <div class="pipe-left"><div class="pipe-icon" style="background:rgba(167,139,250,0.1);">🤖</div><div class="pipe-line"></div></div>
+          <div class="pipe-body"><div class="plabel" style="color:var(--accent2)">Step 4 — Abstractive Model</div><div class="pdesc">Facebook's BART-large-CNN transformer generates a brand new summary by paraphrasing content, not copying sentences.</div><div><span class="ptag tp">BART-large-CNN</span><span class="ptag tp">Beam Search</span><span class="ptag tp">HuggingFace</span></div></div>
+        </div>
+        <div class="pipe-row">
+          <div class="pipe-left"><div class="pipe-icon" style="background:rgba(52,211,153,0.1);">📈</div></div>
+          <div class="pipe-body"><div class="plabel" style="color:var(--accent3)">Step 5 — ROUGE Evaluation</div><div class="pdesc">Both summaries are scored with ROUGE-1, ROUGE-2, and ROUGE-L F1. Results are returned to the frontend for display.</div><div><span class="ptag tg">ROUGE-1</span><span class="ptag tg">ROUGE-2</span><span class="ptag tg">ROUGE-L</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXTRACTIVE -->
+    <div class="hiw-panel" id="t-extractive">
+      <div class="wbox"><strong>Extractive summarization</strong> selects and returns actual sentences from the original article — it never writes new words. It ranks sentences by importance using a graph-based algorithm.</div>
+      <div class="sh">Algorithm — step by step</div>
+      <div class="step-list">
+        <div class="step-item">
+          <div class="snum b">01</div>
+          <div><div class="st">Sentence splitting</div><div class="sd">The article is split into individual sentences using regex on punctuation boundaries. Short fragments under 20 characters are discarded.</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum b">02</div>
+          <div><div class="st">TF-IDF vectorization</div><div class="sd">Each sentence is converted to a numeric vector. TF-IDF captures how important each word is to that sentence relative to all other sentences. Stop words (the, a, is…) are removed.</div><div class="scode">TfidfVectorizer(stop_words='english')
+→ N × vocab_size sparse matrix</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum b">03</div>
+          <div><div class="st">Cosine similarity matrix</div><div class="sd">Cosine similarity is computed between every pair of sentence vectors producing an N × N matrix. High similarity = semantically related sentences.</div><div class="scode">sim[i][j] = cos(vec_i, vec_j)  → 0 to 1</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum b">04</div>
+          <div><div class="st">TextRank power iteration</div><div class="sd">Based on Google's PageRank — sentences similar to many other important sentences score higher. Runs 50 iterations with damping factor 0.85.</div><div class="scode">score[i] = (1−d)/N + d × Σ(sim[j][i] × score[j])
+damping d=0.85,  iterations=50</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum b">05</div>
+          <div><div class="st">Top-N selection</div><div class="sd">Top N sentences by score are picked (N = your chosen sentence count), then re-ordered by their original position in the article to produce a coherent summary.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABSTRACTIVE -->
+    <div class="hiw-panel" id="t-abstractive">
+      <div class="wbox"><strong>Abstractive summarization</strong> writes an entirely new summary in its own words — like a human would. It uses a pre-trained transformer neural network.</div>
+      <div class="sh">Model: facebook/bart-large-cnn</div>
+      <div class="step-list">
+        <div class="step-item">
+          <div class="snum p">01</div>
+          <div><div class="st">What is BART?</div><div class="sd">BART (Bidirectional and Auto-Regressive Transformer) is a sequence-to-sequence model by Facebook AI. The -large-CNN variant was fine-tuned on the CNN/DailyMail news dataset — the same dataset you are using for this project.</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum p">02</div>
+          <div><div class="st">Input truncation</div><div class="sd">BART accepts a maximum of 1024 tokens. Long articles are truncated to ~700 words (≈ 930 tokens) before being passed to the model to stay within this limit.</div><div class="scode">words = text.split()[:700]
+# ≈ 930 tokens — safely within 1024</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum p">03</div>
+          <div><div class="st">Beam search decoding</div><div class="sd">BART generates the summary token-by-token using beam search (4 beams), exploring multiple candidate continuations simultaneously and picking the most probable sequence. Same input always gives the same output.</div><div class="scode">num_beams=4,  do_sample=False
+no_repeat_ngram_size=3</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum p">04</div>
+          <div><div class="st">Output length control</div><div class="sd">Output length is scaled to your chosen sentence count — roughly 65 tokens per sentence max, 25 minimum.</div><div class="scode">max_length = num_sentences × 65
+min_length = num_sentences × 25</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum p">05</div>
+          <div><div class="st">Why is the first request slow?</div><div class="sd">BART-large has 400 million parameters (~1.6 GB). On CPU the first request takes 30–60 s while the model loads from disk. Subsequent requests are faster (10–20 s) because the model stays in memory.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROUGE -->
+    <div class="hiw-panel" id="t-rouge">
+      <div class="ibox"><strong>ROUGE</strong> (Recall-Oriented Understudy for Gisting Evaluation) measures how much a generated summary overlaps with a reference summary. Higher = better match.</div>
+      <div class="sh">The three metrics</div>
+      <table class="rtable">
+        <thead><tr><th>Metric</th><th>What it measures</th><th>Key point</th></tr></thead>
+        <tbody>
+          <tr><td>ROUGE-1</td><td>Individual word (unigram) overlap between summary and reference</td><td>Counts every matching word</td></tr>
+          <tr><td>ROUGE-2</td><td>Two-word sequence (bigram) overlap. More strict — rewards preserving phrases</td><td>"transforms healthcare" must appear in both</td></tr>
+          <tr><td>ROUGE-L</td><td>Longest Common Subsequence — measures fluency and sentence-level structure</td><td>Rewards original word order, even with gaps</td></tr>
+        </tbody>
+      </table>
+      <div class="sh">F1 score formula</div>
+      <div class="scode">Precision = matched_words / total_words_in_summary
+Recall    = matched_words / total_words_in_reference
+F1        = 2 × (Precision × Recall) / (Precision + Recall)</div>
+      <div class="wbox" style="margin-top:1.2rem;"><strong>Why extractive scores higher:</strong> Extractive summaries copy sentences verbatim from the article. If the article is used as the ROUGE reference, exact matches are rewarded — giving extractive an unfair advantage. For a fair comparison, use the reference summary checkbox to provide a real human-written reference from your dataset.</div>
+      <div class="sh">Typical ranges on CNN/DailyMail</div>
+      <div class="scode">Extractive (TextRank) :  ROUGE-1 ≈ 30–40%,  ROUGE-2 ≈ 10–18%
+Abstractive (BART)   :  ROUGE-1 ≈ 40–44%,  ROUGE-2 ≈ 20–22%
+(evaluated against human reference summaries)</div>
+    </div>
+
+    <!-- SETUP -->
+    <div class="hiw-panel" id="t-setup">
+      <div class="ibox"><strong>Complete these 4 steps</strong> in order to get the system running locally.</div>
+      <div class="step-list">
+        <div class="step-item">
+          <div class="snum g">1</div>
+          <div><div class="st">Activate virtual environment</div><div class="sd">Open a terminal inside your project folder.</div><div class="scode"># Windows PowerShell:
+.\venv\Scripts\Activate.ps1
+
+# If blocked, run this first:
+Set-ExecutionPolicy RemoteSigned -Scope CurrentUser</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum g">2</div>
+          <div><div class="st">Install dependencies</div><div class="sd">Downloads torch, transformers, FastAPI etc. (~3 GB). Run once on a fast connection.</div><div class="scode">pip install -r requirements.txt</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum g">3</div>
+          <div><div class="st">Start the backend server</div><div class="sd">Keep this terminal open. Wait for <em>"BART model loaded!"</em> before using the UI.</div><div class="scode">python main.py server
+
+# Runs at http://127.0.0.1:8000
+# First launch downloads BART (~1.6 GB)</div></div>
+        </div>
+        <div class="step-item">
+          <div class="snum g">4</div>
+          <div><div class="st">Open this page &amp; verify connection</div><div class="sd">Click the <strong style="color:var(--accent3)">⚡ Ping</strong> button in the API banner — it should show <strong style="color:var(--accent3)">ONLINE · MODEL LOADED</strong>. Then paste an article and generate.</div></div>
+        </div>
+      </div>
+      <div class="sh">Common errors</div>
+      <div class="scode">Cannot connect      → Run: python main.py server
+ModuleNotFoundError → Activate venv first (Step 1)
+Request timeout     → First BART call is slow — wait 60 s and retry
+Column not found    → Edit ARTICLE_COLUMN in config.py
+Port in use         → Change API_PORT in config.py to 8001</div>
+    </div>
+
+  </div><!-- /hiw-body -->
+</div><!-- /hiw-drawer -->
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner-ring"></div>
+  <div class="loading-text">
+    PROCESSING DOCUMENT
+    <div class="loading-steps">
+      <div class="loading-step active" id="step1"><span class="step-dot"></span> Tokenizing &amp; preprocessing text…</div>
+      <div class="loading-step" id="step2"><span class="step-dot"></span> Running TF-IDF vectorization…</div>
+      <div class="loading-step" id="step3"><span class="step-dot"></span> Computing cosine similarity matrix…</div>
+      <div class="loading-step" id="step4"><span class="step-dot"></span> Generating extractive summary…</div>
+      <div class="loading-step" id="step5"><span class="step-dot"></span> Loading BART transformer model…</div>
+      <div class="loading-step" id="step6"><span class="step-dot"></span> Running beam search decoding…</div>
+      <div class="loading-step" id="step7"><span class="step-dot"></span> Computing ROUGE scores…</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrapper">
+
+<!-- HEADER -->
+<header>
+  <div class="logo-block">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-text"><span>NLP</span> Summarizer</div>
+      <div class="sub-text">FINAL YEAR PROJECT · 2024–25</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-badge">BART + TextRank</div>
+    <button class="hiw-btn" onclick="openHIW()">❓ How It Works</button>
+    <div class="status-row">
+      <div id="serverPill" class="server-status-pill pill-unknown">
+        <span id="pillDot">◉</span> <span id="pillText">SERVER —</span>
+      </div>
+      <div class="status-dot">
+        <div class="dot-pulse" id="statusDot"></div>
+        <span id="connectionStatus">READY</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-label">AI-Powered NLP Research Demo</div>
+  <h1>Intelligent Text<br/><em>Summarization</em> Engine</h1>
+  <p>Dual-model architecture combining extractive TextRank scoring and abstractive BART transformer generation — evaluated with ROUGE metrics.</p>
+</div>
+
+<!-- CHIPS -->
+<div class="stats-row">
+  <div class="stat-chip"><div class="chip-dot dot-blue"></div>TextRank + TF-IDF Extraction</div>
+  <div class="stat-chip"><div class="chip-dot dot-purple"></div>facebook/bart-large-cnn</div>
+  <div class="stat-chip"><div class="chip-dot dot-green"></div>ROUGE-1 / 2 / L Evaluation</div>
+</div>
+
+<!-- API CONFIG -->
+<div class="api-config-banner">
+  <div class="api-icon">🔗</div>
+  <div class="api-text">
+    <strong>Backend API Endpoint</strong>
+    <span>Run <code style="color:var(--accent3)">python main.py server</code> first, then click ⚡ Ping</span>
+  </div>
+  <input type="text" class="api-url-input" id="apiUrlInput" value="http://127.0.0.1:8000" placeholder="http://localhost:8000"/>
+  <div class="api-btn-row">
+    <button class="ping-btn" onclick="pingServer()">⚡ Ping</button>
+    <button class="api-save-btn" onclick="saveApiUrl()">Save URL</button>
+  </div>
+</div>
+
+<!-- INPUT -->
+<div class="input-section">
+  <h2 class="section-title">Input Document</h2>
+  <div class="card">
+    <div class="card-label">Article / Document</div>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+      <input type="file" id="fileInput" accept=".txt" onchange="handleFileSelect(event)"/>
+      <span style="font-size:1.2rem;">📄</span>
+      <div class="drop-zone-text">Drop a <strong>.txt</strong> file here or <span>browse to upload</span></div>
+    </div>
+    <div class="input-wrap">
+      <textarea id="articleInput" placeholder="Paste your article or long-form text here, or drop a .txt file above…" oninput="updateCount()"></textarea>
+    </div>
+    <div class="ref-toggle" onclick="toggleRef()">
+      <div class="ref-toggle-box" id="refToggleBox"></div>
+      <span class="ref-toggle-label">Add reference summary for accurate ROUGE evaluation (optional)</span>
+    </div>
+    <div class="ref-input-wrap" id="refInputWrap">
+      <textarea id="referenceInput" placeholder="Paste the human-written reference summary here (e.g. from your dataset's 'highlights' column)…"></textarea>
+      <div class="ref-note">When provided, ROUGE is computed against this reference instead of the article itself — gives more meaningful scores.</div>
+    </div>
+    <div class="input-toolbar">
+      <div>
+        <div class="char-count">Words: <span id="wordCount">0</span> &nbsp;·&nbsp; Chars: <span id="charCount">0</span></div>
+        <button class="sample-btn" onclick="loadSample()">↳ Load sample article</button>
+        <button class="clear-btn" onclick="clearAll()">✕ Clear</button>
+      </div>
+      <div class="options-row">
+        <button class="option-tag active" id="opt-3" onclick="setOpt(this,3)">3 Sentences</button>
+        <button class="option-tag" id="opt-5" onclick="setOpt(this,5)">5 Sentences</button>
+        <button class="option-tag" id="opt-7" onclick="setOpt(this,7)">7 Sentences</button>
+      </div>
+    </div>
+  </div>
+  <div id="errorBanner" class="error-banner"></div>
+  <div style="text-align:center;">
+    <button class="btn-generate" id="generateBtn" onclick="generateSummary()">
+      <span>◆</span> Generate Summary
+    </button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="results-section" id="resultsSection">
+  <h2 class="section-title" style="margin-top:3rem;">Summary Outputs</h2>
+  <div class="results-grid">
+    <div class="result-card extractive">
+      <div class="result-header">
+        <div><div class="result-title">Extractive Summary</div><div class="result-subtitle">TEXTRANK · TF-IDF · COSINE SIM</div></div>
+        <div class="result-badge badge-blue">Extractive</div>
+      </div>
+      <div class="result-body" id="extractiveOutput">—</div>
+      <div class="result-footer">
+        <span id="extMeta">—</span>
+        <button class="copy-btn" onclick="copyText('extractiveOutput',this)">⎘ Copy</button>
+      </div>
+    </div>
+    <div class="result-card abstractive">
+      <div class="result-header">
+        <div><div class="result-title">Abstractive Summary</div><div class="result-subtitle">BART TRANSFORMER · BEAM SEARCH</div></div>
+        <div class="result-badge badge-purple">Abstractive</div>
+      </div>
+      <div class="result-body" id="abstractiveOutput">—</div>
+      <div class="result-footer">
+        <span id="absMeta">—</span>
+        <button class="copy-btn" onclick="copyText('abstractiveOutput',this)">⎘ Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-cards">
+    <div class="stat-card"><div class="stat-card-num" id="stat-orig" style="color:var(--text)">—</div><div class="stat-card-label">Original Words</div><div class="stat-card-sub">input document</div></div>
+    <div class="stat-card"><div class="stat-card-num" id="stat-ext-comp" style="color:var(--accent)">—</div><div class="stat-card-label">Extractive Compression</div><div class="stat-card-sub" id="stat-ext-words">— words</div></div>
+    <div class="stat-card"><div class="stat-card-num" id="stat-abs-comp" style="color:var(--accent2)">—</div><div class="stat-card-label">Abstractive Compression</div><div class="stat-card-sub" id="stat-abs-words">— words</div></div>
+  </div>
+
+  <h2 class="section-title" style="margin-top:2.5rem;">ROUGE Evaluation Scores</h2>
+  <div class="rouge-grid">
+    <div class="rouge-card">
+      <div class="info-icon" title="ROUGE-1: unigram (single word) overlap between summary and reference">?</div>
+      <div class="rouge-name">ROUGE-1 · Unigram</div>
+      <div class="rouge-values">
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent)" id="r1-ext">—</div><div class="rouge-label">Extractive</div></div>
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent2)" id="r1-abs">—</div><div class="rouge-label">Abstractive</div></div>
+      </div>
+    </div>
+    <div class="rouge-card">
+      <div class="info-icon" title="ROUGE-2: bigram (two-word sequence) overlap">?</div>
+      <div class="rouge-name">ROUGE-2 · Bigram</div>
+      <div class="rouge-values">
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent)" id="r2-ext">—</div><div class="rouge-label">Extractive</div></div>
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent2)" id="r2-abs">—</div><div class="rouge-label">Abstractive</div></div>
+      </div>
+    </div>
+    <div class="rouge-card">
+      <div class="info-icon" title="ROUGE-L: longest common subsequence — measures fluency and order">?</div>
+      <div class="rouge-name">ROUGE-L · LCS</div>
+      <div class="rouge-values">
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent)" id="rl-ext">—</div><div class="rouge-label">Extractive</div></div>
+        <div class="rouge-val"><div class="rouge-num" style="color:var(--accent2)" id="rl-abs">—</div><div class="rouge-label">Abstractive</div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section-title" style="margin-top:2.5rem;">Model Performance Comparison</h2>
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <div class="chart-title">ROUGE Score Distribution</div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Extractive</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Abstractive</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:flex-end;gap:2rem;height:180px;padding:0 1rem;">
+      <div style="display:flex;flex-direction:column;justify-content:space-between;height:140px;font-family:'Space Mono',monospace;font-size:0.55rem;color:var(--text-muted);text-align:right;width:30px;flex-shrink:0;padding:4px 0;">
+        <span>1.0</span><span>0.8</span><span>0.6</span><span>0.4</span><span>0.2</span><span>0</span>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:1.5rem;height:140px;flex:1;border-bottom:1px solid var(--border);border-left:1px solid var(--border);position:relative;">
+        <div style="position:absolute;inset:0;pointer-events:none;">
+          <div style="position:absolute;width:100%;top:0%;border-top:1px dashed rgba(99,179,237,0.07)"></div>
+          <div style="position:absolute;width:100%;top:20%;border-top:1px dashed rgba(99,179,237,0.07)"></div>
+          <div style="position:absolute;width:100%;top:40%;border-top:1px dashed rgba(99,179,237,0.07)"></div>
+          <div style="position:absolute;width:100%;top:60%;border-top:1px dashed rgba(99,179,237,0.07)"></div>
+          <div style="position:absolute;width:100%;top:80%;border-top:1px dashed rgba(99,179,237,0.07)"></div>
+        </div>
+        <div class="bar-group"><div class="bars"><div class="bar bar-ext" id="bar-r1-ext" style="height:4px"><div class="bar-tooltip" id="tt-r1-ext">—</div></div><div class="bar bar-abs" id="bar-r1-abs" style="height:4px"><div class="bar-tooltip" id="tt-r1-abs">—</div></div></div><div class="bar-label">ROUGE-1</div></div>
+        <div class="bar-group"><div class="bars"><div class="bar bar-ext" id="bar-r2-ext" style="height:4px"><div class="bar-tooltip" id="tt-r2-ext">—</div></div><div class="bar bar-abs" id="bar-r2-abs" style="height:4px"><div class="bar-tooltip" id="tt-r2-abs">—</div></div></div><div class="bar-label">ROUGE-2</div></div>
+        <div class="bar-group"><div class="bars"><div class="bar bar-ext" id="bar-rl-ext" style="height:4px"><div class="bar-tooltip" id="tt-rl-ext">—</div></div><div class="bar bar-abs" id="bar-rl-abs" style="height:4px"><div class="bar-tooltip" id="tt-rl-abs">—</div></div></div><div class="bar-label">ROUGE-L</div></div>
+      </div>
+    </div>
+    <div id="chartAnalysis" style="margin-top:1.5rem;padding:1rem 1.2rem;background:rgba(56,189,248,0.04);border:1px solid var(--border);border-radius:12px;font-size:0.82rem;color:var(--text-soft);line-height:1.6;"></div>
+  </div>
+</div>
+
+<div style="text-align:center;margin-top:5rem;padding-top:2rem;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--text-muted);letter-spacing:0.1em;">
+  NLP SUMMARIZATION SYSTEM · FINAL YEAR PROJECT · DEPT. OF COMPUTER SCIENCE · 2024–25
+</div>
+</div>
+
+<script>
+// ════════════════════ HOW IT WORKS DRAWER ════════════════════
+function openHIW(){
+  document.getElementById('hiwOverlay').classList.add('open');
+  document.getElementById('hiwDrawer').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeHIW(){
+  document.getElementById('hiwOverlay').classList.remove('open');
+  document.getElementById('hiwDrawer').classList.remove('open');
+  document.body.style.overflow='';
+}
+function switchTab(btn,panelId){
+  document.querySelectorAll('.hiw-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.hiw-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(panelId).classList.add('active');
+  document.querySelector('.hiw-body').scrollTop=0;
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHIW();});
+
+// ════════════════════ CONFIG ════════════════════
+let API_BASE='http://127.0.0.1:8000';
+document.getElementById('apiUrlInput').value=API_BASE;
+
+function saveApiUrl(){
+  API_BASE=document.getElementById('apiUrlInput').value.trim().replace(/\/$/,'');
+  localStorage.setItem('nlp_api_url',API_BASE);
+  setStatus('URL SAVED','ready');
+  setTimeout(()=>setStatus('READY','ready'),2000);
+}
+
+// ════════════════════ PING ════════════════════
+async function pingServer(){
+  const pill=document.getElementById('serverPill');
+  const pillText=document.getElementById('pillText');
+  pill.className='server-status-pill pill-unknown';
+  pillText.textContent='CHECKING…';
+  try{
+    const url=document.getElementById('apiUrlInput').value.trim().replace(/\/$/,'');
+    const res=await fetch(`${url}/health`,{signal:AbortSignal.timeout(5000)});
+    if(res.ok){
+      const data=await res.json();
+      pill.className='server-status-pill pill-online';
+      pillText.textContent=data.bart_loaded?'ONLINE · MODEL LOADED':'ONLINE · LOADING MODEL…';
+    }else throw new Error();
+  }catch{
+    pill.className='server-status-pill pill-offline';
+    pillText.textContent='OFFLINE';
+  }
+}
+window.addEventListener('load',()=>setTimeout(pingServer,800));
+
+function setStatus(text,state){
+  document.getElementById('connectionStatus').textContent=text;
+  const dot=document.getElementById('statusDot');
+  dot.className='dot-pulse';
+  if(state==='loading')dot.classList.add('loading');
+  if(state==='error')dot.classList.add('error');
+}
+
+// ════════════════════ INPUT HELPERS ════════════════════
+let sentenceCount=3,refEnabled=false;
+
+const SAMPLE=`Artificial intelligence (AI) has rapidly transformed numerous industries, fundamentally changing how we approach complex problems that once required human expertise. Machine learning, a subset of AI, enables computer systems to learn from data without explicit programming, allowing them to improve their performance over time. Deep learning uses neural networks with multiple layers to analyze vast amounts of data and recognize complex patterns.
+
+The healthcare industry has been particularly transformed by these technologies. AI-powered diagnostic tools can now analyze medical images such as X-rays, MRIs, and CT scans with accuracy that rivals experienced radiologists. Early detection systems for diseases like cancer have shown remarkable promise in clinical trials. Drug discovery, which traditionally took over a decade and billions of dollars, is being accelerated by AI models that can predict molecular interactions in a fraction of the time.
+
+Natural Language Processing (NLP) has enabled machines to understand, interpret, and generate human language. Modern language models like GPT, BERT, and BART have achieved breakthrough performance on tasks ranging from translation and summarization to question answering and code generation. These models leverage transformer architectures that capture long-range contextual nuances in language.
+
+However, the rapid advancement of AI also raises significant ethical concerns. Issues of algorithmic bias, data privacy, job displacement due to automation, and lack of transparency are critical challenges that researchers, policymakers, and industry leaders must address. Explainable AI (XAI) has emerged as a vital field to make AI decision-making more understandable and accountable in high-stakes domains.
+
+The future of AI holds immense potential. Quantum computing may dramatically increase computational power for AI training. Neuromorphic computing aims to mimic the human brain more closely, enabling more energy-efficient systems. As AI continues to evolve, it will reshape the global economy and scientific research in ways that are both exciting and challenging to predict.`;
+
+function loadSample(){document.getElementById('articleInput').value=SAMPLE;updateCount();}
+function clearAll(){
+  document.getElementById('articleInput').value='';
+  document.getElementById('referenceInput').value='';
+  updateCount();
+  document.getElementById('resultsSection').classList.remove('visible');
+  document.getElementById('errorBanner').classList.remove('visible');
+}
+function updateCount(){
+  const text=document.getElementById('articleInput').value;
+  document.getElementById('charCount').textContent=text.length.toLocaleString();
+  document.getElementById('wordCount').textContent=text.trim()?text.trim().split(/\s+/).length.toLocaleString():'0';
+}
+function setOpt(el,n){
+  sentenceCount=n;
+  document.querySelectorAll('.option-tag').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+}
+function toggleRef(){
+  refEnabled=!refEnabled;
+  document.getElementById('refToggleBox').className='ref-toggle-box'+(refEnabled?' checked':'');
+  document.getElementById('refInputWrap').className='ref-input-wrap'+(refEnabled?' visible':'');
+}
+
+// ════════════════════ FILE UPLOAD ════════════════════
+function handleFileSelect(e){if(e.target.files[0])readTextFile(e.target.files[0]);}
+function handleDragOver(e){e.preventDefault();document.getElementById('dropZone').classList.add('drag-over');}
+function handleDragLeave(){document.getElementById('dropZone').classList.remove('drag-over');}
+function handleDrop(e){
+  e.preventDefault();document.getElementById('dropZone').classList.remove('drag-over');
+  const file=e.dataTransfer.files[0];
+  file&&file.name.endsWith('.txt')?readTextFile(file):showError('Only .txt files are supported for upload.');
+}
+function readTextFile(file){
+  const r=new FileReader();
+  r.onload=e=>{document.getElementById('articleInput').value=e.target.result;updateCount();};
+  r.readAsText(file);
+}
+
+// ════════════════════ LOADING STEPS ════════════════════
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+async function runLoadingSteps(){
+  const steps=['step1','step2','step3','step4','step5','step6','step7'];
+  steps.forEach(id=>{document.getElementById(id).className='loading-step';});
+  document.getElementById('step1').classList.add('active');
+  for(let i=0;i<steps.length;i++){
+    await delay(420+Math.random()*260);
+    document.getElementById(steps[i]).classList.remove('active');
+    document.getElementById(steps[i]).classList.add('done');
+    if(i+1<steps.length)document.getElementById(steps[i+1]).classList.add('active');
+  }
+}
+
+// ════════════════════ GENERATE ════════════════════
+async function generateSummary(){
+  const text=document.getElementById('articleInput').value.trim();
+  const refText=document.getElementById('referenceInput').value.trim();
+  hideError();
+  if(!text||text.length<100){showError('Please paste a longer article (at least 100 characters). Use "Load sample article" to try a demo.');return;}
+  const btn=document.getElementById('generateBtn');
+  btn.disabled=true;
+  document.getElementById('loadingOverlay').classList.add('active');
+  setStatus('PROCESSING…','loading');
+  runLoadingSteps();
+  try{
+    const useRef=refEnabled&&refText.length>=10;
+    const endpoint=useRef?`${API_BASE}/summarize-with-reference`:`${API_BASE}/summarize`;
+    const body=useRef?{text,reference_summary:refText,num_sentences:sentenceCount}:{text,num_sentences:sentenceCount};
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(180000)});
+    if(!response.ok){const e=await response.json().catch(()=>({}));throw new Error(e.detail||`Server returned ${response.status}`);}
+    const data=await response.json();
+    await delay(500);
+    document.getElementById('loadingOverlay').classList.remove('active');
+    renderResults(data);
+    pingServer();
+  }catch(err){
+    document.getElementById('loadingOverlay').classList.remove('active');
+    let msg=err.message;
+    if(err.name==='TimeoutError')msg='Request timed out (3 min). BART is slow on first run — wait 60 s and retry.';
+    if(err.name==='TypeError'&&msg.includes('fetch'))msg=`Cannot reach ${API_BASE}.\n\nRun:  python main.py server\nThen click ⚡ Ping to verify.`;
+    showError(msg);setStatus('ERROR','error');setTimeout(()=>setStatus('READY','ready'),4000);
+  }finally{btn.disabled=false;}
+}
+
+// ════════════════════ RENDER ════════════════════
+function renderResults(data){
+  document.getElementById('extractiveOutput').textContent=data.extractive||'(No output returned)';
+  document.getElementById('abstractiveOutput').textContent=data.abstractive||'(No output returned)';
+  const meta=data.meta||{};
+  document.getElementById('extMeta').textContent=meta.num_input_sentences?`${meta.num_selected} of ${meta.num_input_sentences} sentences selected`:`${(data.extractive||'').split(/\s+/).length} words`;
+  document.getElementById('absMeta').textContent=meta.output_words?`${meta.output_words} words · ${meta.abstractive_model||'BART'}`:`${(data.abstractive||'').split(/\s+/).length} words generated`;
+  const s=data.stats||{};
+  if(s.original_words){
+    document.getElementById('stat-orig').textContent=s.original_words.toLocaleString();
+    document.getElementById('stat-ext-comp').textContent=`${s.extractive_compression_pct}%`;
+    document.getElementById('stat-ext-words').textContent=`${s.extractive_words} words`;
+    document.getElementById('stat-abs-comp').textContent=`${s.abstractive_compression_pct}%`;
+    document.getElementById('stat-abs-words').textContent=`${s.abstractive_words} words`;
+  }
+  const r=data.rouge||{};
+  const fmt=v=>(v!=null&&!isNaN(v))?(v*100).toFixed(1)+'%':'—';
+  document.getElementById('r1-ext').textContent=fmt(r.r1_ext);
+  document.getElementById('r1-abs').textContent=fmt(r.r1_abs);
+  document.getElementById('r2-ext').textContent=fmt(r.r2_ext);
+  document.getElementById('r2-abs').textContent=fmt(r.r2_abs);
+  document.getElementById('rl-ext').textContent=fmt(r.rl_ext);
+  document.getElementById('rl-abs').textContent=fmt(r.rl_abs);
+  updateBar('bar-r1-ext','tt-r1-ext',r.r1_ext,fmt(r.r1_ext));
+  updateBar('bar-r1-abs','tt-r1-abs',r.r1_abs,fmt(r.r1_abs));
+  updateBar('bar-r2-ext','tt-r2-ext',r.r2_ext,fmt(r.r2_ext));
+  updateBar('bar-r2-abs','tt-r2-abs',r.r2_abs,fmt(r.r2_abs));
+  updateBar('bar-rl-ext','tt-rl-ext',r.rl_ext,fmt(r.rl_ext));
+  updateBar('bar-rl-abs','tt-rl-abs',r.rl_abs,fmt(r.rl_abs));
+  const analysis=data.chart_data?.analysis||buildAnalysis(r);
+  document.getElementById('chartAnalysis').innerHTML=`📊 <strong>Analysis:</strong> ${analysis}`;
+  document.getElementById('resultsSection').classList.add('visible');
+  document.getElementById('resultsSection').scrollIntoView({behavior:'smooth',block:'start'});
+  setStatus('DONE ✓','ready');
+  setTimeout(()=>setStatus('READY','ready'),3000);
+}
+
+function buildAnalysis(r){
+  const better=(r.r1_ext>=r.r1_abs)?'extractive':'abstractive';
+  const col=better==='extractive'?'var(--accent)':'var(--accent2)';
+  return `On this document, the <strong style="color:${col};">${better} model</strong> achieved higher ROUGE-1 F1. Extractive models often score higher on n-gram metrics since they reproduce original sentences verbatim. BART generates novel phrasing that may score lower on ROUGE yet produces more fluent and concise summaries.`;
+}
+
+function updateBar(barId,ttId,val,label){
+  const el=document.getElementById(barId);
+  el.style.height=Math.max(4,Math.round((val||0)*140))+'px';
+  document.getElementById(ttId).textContent=label;
+  el.style.animation='none';el.offsetHeight;
+  el.style.transformOrigin='bottom';
+  el.style.animation='growBar 0.8s 0.1s ease both';
+}
+
+function showError(msg){
+  const el=document.getElementById('errorBanner');
+  el.style.whiteSpace='pre-wrap';
+  el.innerHTML='⚠ '+msg.replace(/\n/g,'<br/>');
+  el.classList.add('visible');
+}
+function hideError(){document.getElementById('errorBanner').classList.remove('visible');}
+
+function copyText(id,btn){
+  navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{
+    const orig=btn.innerHTML;
+    btn.innerHTML='✓ Copied';btn.style.color='var(--accent3)';btn.style.borderColor='var(--accent3)';
+    setTimeout(()=>{btn.innerHTML=orig;btn.style.color='';btn.style.borderColor='';},1800);
+  });
+}
+</script>
+</body>
+</html>
